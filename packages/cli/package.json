@@ -1,0 +1,24 @@
+{
+  "name": "@flowforge/cli",
+  "version": "0.1.0",
+  "description": "Command line interface for authoring, validating and running FlowForge workflows",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "flowforge": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "demo": "tsx src/bin.ts demo",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "dev": "tsx src/bin.ts"
+  },
+  "dependencies": {
+    "@flowforge/core": "workspace:*",
+    "@flowforge/server": "workspace:*",
+    "commander": "^12.1.0",
+    "picocolors": "^1.1.1"
+  }
+}

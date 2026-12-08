@@ -1,0 +1,60 @@
+{
+  "name": "orders.nightly-etl",
+  "description": "Nightly order export: fetch pages in parallel, merge, then publish.",
+  "concurrency": 4,
+  "tasks": [
+    {
+      "id": "configure",
+      "handler": "util.echo",
+      "input": { "pageSize": 100, "region": "${{ run.input.region }}" }
+    },
+    {
+      "id": "fetchPage1",
+      "handler": "util.echo",
+      "dependsOn": ["configure"],
+      "input": { "value": 120 },
+      "retry": { "maxAttempts": 3, "initialDelayMs": 250, "jitter": "equal" }
+    },
+    {
+      "id": "fetchPage2",
+      "handler": "util.echo",
+      "dependsOn": ["configure"],
+      "input": { "value": 95 },
+      "retry": { "maxAttempts": 3, "initialDelayMs": 250, "jitter": "equal" }
+    },
+    {
+      "id": "fetchPage3",
+      "handler": "util.flaky",
+      "dependsOn": ["configure"],
+      "input": { "succeedOnAttempt": 2 },
+      "retry": { "maxAttempts": 3, "initialDelayMs": 200, "multiplier": 2, "jitter": "none" }
+    },
+    {
+      "id": "merge",
+      "handler": "util.sum",
+      "dependsOn": ["fetchPage1", "fetchPage2", "fetchPage3"],
+      "input": {
+        "values": [
+          "${{ tasks.fetchPage1.output.value }}",
+          "${{ tasks.fetchPage2.output.value }}",
+          "${{ tasks.fetchPage3.output.attempt }}"
+        ]
+      },
+      "timeoutMs": 5000
+    },
+    {
+      "id": "publish",
+      "handler": "util.echo",
+      "dependsOn": ["merge"],
+      "input": { "total": "${{ tasks.merge.output.sum }}", "region": "${{ run.input.region }}" }
+    },
+    {
+      "id": "notify",
+      "handler": "util.fail",
+      "dependsOn": ["publish"],
+      "continueOnFailure": true,
+      "retry": { "maxAttempts": 1 },
+      "input": { "message": "notification webhook is unreachable", "retryable": false }
+    }
+  ]
+}

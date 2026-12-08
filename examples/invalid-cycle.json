@@ -1,0 +1,10 @@
+{
+  "name": "broken.cycle",
+  "description": "Rejected at validation time: build and test depend on each other.",
+  "tasks": [
+    { "id": "lint", "handler": "util.echo" },
+    { "id": "build", "handler": "util.echo", "dependsOn": ["lint", "test"] },
+    { "id": "test", "handler": "util.echo", "dependsOn": ["build"] },
+    { "id": "deploy", "handler": "util.echo", "dependsOn": ["ghost"] }
+  ]
+}
