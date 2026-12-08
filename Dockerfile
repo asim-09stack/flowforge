@@ -4,6 +4,10 @@
 FROM node:20-bookworm-slim AS builder
 WORKDIR /app
 
+# pnpm refuses to remove a modules directory without a TTY unless it knows it
+# is running unattended, which `pnpm prune` below needs.
+ENV CI=true
+
 RUN corepack enable && apt-get update \
     && apt-get install -y --no-install-recommends python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
