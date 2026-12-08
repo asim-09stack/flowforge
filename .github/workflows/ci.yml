@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.x', '22.x']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test with coverage
+        run: pnpm coverage
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Upload coverage
+        if: matrix.node == '20.x'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 7
+
+  docker:
+    name: Build container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t flowforge:ci .
+
+      - name: Smoke test the image
+        run: |
+          docker run -d --name flowforge-ci -p 8080:8080 \
+            -e DATABASE_URL=memory -e LOG_LEVEL=warn flowforge:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS localhost:8080/health > /dev/null; then
+              echo "service is healthy"
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              docker logs flowforge-ci
+              exit 1
+            fi
+            sleep 1
+          done
+          curl -fsS -X POST localhost:8080/api/runs \
+            -H 'content-type: application/json' \
+            -d '{"workflow":"demo.fan-out"}' > /dev/null
+          sleep 2
+          curl -fsS localhost:8080/api/stats
+          docker rm -f flowforge-ci
